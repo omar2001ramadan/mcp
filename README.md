@@ -91,7 +91,7 @@ This repo now includes a one-command hardcoded demo setup:
 
 - OpenClaw gateway on `ws://127.0.0.1:19001`
 - OpenClaw bridge adapter on `http://127.0.0.1:8787`
-- Maple API key generated at startup (or provided via env)
+- Maple gateway auth disabled in this build
 - Bridge token generated at startup (or provided via env)
 
 ```bash
@@ -108,7 +108,7 @@ Then open:
 
 The Judge GUI now has **Guided Demo Controls** so you can run the full flow without Inspector copy/paste:
 
-1. Enter API key and click `Connect`
+1. Open `/judge` and wait for auto-connect
 2. Click `Run Full Flow`
 
 Or step through:
@@ -137,7 +137,7 @@ This uses internal demo APIs:
 For a reliable judge demo, run one stable trace and append every action to it.
 
 ```bash
-MAPLE_API_KEY=local-demo-key npm run trace:demo
+npm run trace:demo
 ```
 
 What this does:
@@ -162,7 +162,6 @@ import { createMapleTraceLogger } from "./scripts/maple-trace-logger.mjs";
 
 const logger = createMapleTraceLogger({
   baseUrl: "http://localhost:3000",
-  apiKey: process.env.MAPLE_API_KEY,
   sessionId: "maple-live",
 });
 
@@ -241,20 +240,18 @@ npm run demo:down
 MCP_URL=http://localhost:3000
 OPENCLAW_BRIDGE_URL=http://localhost:8787
 OPENCLAW_BRIDGE_TOKEN=your_token
-MAPLE_API_KEY=your_long_random_key
+MAPLE_ALLOW_NO_AUTH=true
 MAPLE_LOCK_BRIDGE_TARGET=true
 ```
 
 `observe_session` falls back to mock only when `source=auto`.
 For `source=openclaw`, bridge failures are returned as errors (no silent mock downgrade).
 
-### API Key Auth
+### Authentication
 
-- Auth methods: `x-api-key: <key>` or `Authorization: Bearer <key>`
-- Protected surfaces: MCP endpoints (`/mcp`, `/sse`) and internal APIs (`/api/*`)
-- Auth is fail-closed by default. Set `MAPLE_API_KEY` or `MAPLE_API_KEYS`.
-- Optional local-only bypass: `MAPLE_ALLOW_NO_AUTH=true` (not recommended).
-- `GET /health` remains public for deployment health checks
+- Maple authentication is intentionally disabled in this hackathon build.
+- MCP endpoints (`/mcp`, `/sse`) and internal APIs (`/api/*`) do not require API keys or login.
+- `GET /health` remains public for deployment health checks.
 
 ### Bridge Lockdown (Maple-First Routing)
 
@@ -385,7 +382,7 @@ Required environment variables:
 NODE_ENV=production
 HOST=0.0.0.0
 MCP_URL=https://<your-railway-domain>
-MAPLE_API_KEY=<long-random-key>
+MAPLE_ALLOW_NO_AUTH=true
 MAPLE_LOCK_BRIDGE_TARGET=true
 OPENCLAW_BRIDGE_URL=<bridge-url-reachable-from-railway>
 OPENCLAW_BRIDGE_TOKEN=<bridge-token>
@@ -396,6 +393,6 @@ Important notes:
 
 - Railway provides `PORT` automatically; do not hardcode it.
 - `scripts/hackathon-start.sh` is Railway-safe and no longer requires a local `.env` file to boot.
-- In production, Maple enforces API key auth and requires explicit `OPENCLAW_BRIDGE_URL` + `OPENCLAW_BRIDGE_TOKEN`.
+- In this branch, Maple runs with authentication disabled by default.
 - Do not use `localhost` for `OPENCLAW_BRIDGE_URL` unless the bridge runs in the same container.
 - If bridge connectivity is unavailable during demo, use `source=mock` to keep UI + guardrail flow live.

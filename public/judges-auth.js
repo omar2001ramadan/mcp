@@ -3,44 +3,19 @@
   const SESSION_KEY = "maple_authenticated";
   const AUTH_EVENT_KEY = "maple_auth_event";
 
-  function normalizeApiKey(value) {
-    if (typeof value !== "string") {
-      return "";
-    }
-    return value.trim();
-  }
-
   function resolveApiKeyFromSession() {
-    const sessionKey = normalizeApiKey(sessionStorage.getItem(STORAGE_KEY));
-    if (sessionKey) {
-      return sessionKey;
-    }
-
-    const localKey = normalizeApiKey(localStorage.getItem(STORAGE_KEY));
-    if (localKey) {
-      sessionStorage.setItem(STORAGE_KEY, localKey);
-      return localKey;
-    }
-
+    // Authentication is disabled globally; no API key is required or persisted.
     return "";
   }
 
   function headersWithKey() {
-    const key = resolveApiKeyFromSession();
-    if (!key) {
-      return {};
-    }
-    return { "x-api-key": key };
+    return {};
   }
 
-  function persistApiKey(rawKey) {
-    const key = normalizeApiKey(rawKey);
-    if (!key) {
-      return "";
-    }
-    sessionStorage.setItem(STORAGE_KEY, key);
-    localStorage.setItem(STORAGE_KEY, key);
-    return key;
+  function persistApiKey() {
+    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    return "";
   }
 
   function emitAuthEvent(type) {
@@ -58,37 +33,15 @@
   }
 
   async function checkSession() {
-    try {
-      const response = await fetch("/api/auth/me", {
-        credentials: "include",
-      });
-      if (!response.ok) {
-        sessionStorage.removeItem(SESSION_KEY);
-        return false;
-      }
-      const payload = await response.json().catch(() => ({}));
-      const authenticated = payload?.authenticated === true;
-      if (authenticated) {
-        sessionStorage.setItem(SESSION_KEY, "1");
-      } else {
-        sessionStorage.removeItem(SESSION_KEY);
-      }
-      return authenticated;
-    } catch {
-      return false;
-    }
+    sessionStorage.setItem(SESSION_KEY, "1");
+    return true;
   }
 
   async function logout() {
-    try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "include",
-      });
-    } finally {
-      sessionStorage.removeItem(SESSION_KEY);
-      emitAuthEvent("logout");
-    }
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    emitAuthEvent("logout");
   }
 
   global.MapleAuth = {

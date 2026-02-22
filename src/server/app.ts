@@ -182,9 +182,11 @@ const sharedTraceStore = new SharedTraceStore(undefined, {
 });
 const downstreamAppRegistry = loadDownstreamAppsFromEnv();
 let evolvedSuggestionsServed = 0;
-const configuredApiKeys = loadApiKeysFromEnv();
-const apiKeyAuthEnabled = configuredApiKeys.length > 0;
+const authHardDisabled = true;
+const configuredApiKeys = authHardDisabled ? [] : loadApiKeysFromEnv();
+const apiKeyAuthEnabled = !authHardDisabled && configuredApiKeys.length > 0;
 const allowNoAuth =
+  authHardDisabled ||
   String(process.env.MAPLE_ALLOW_NO_AUTH ?? "0").trim().toLowerCase() === "true" ||
   String(process.env.MAPLE_ALLOW_NO_AUTH ?? "0").trim().toLowerCase() === "1";
 const allowBridgeOverride =
@@ -331,6 +333,7 @@ const sessionTtlSeconds = Math.max(
   Number.parseInt(String(process.env.MAPLE_SESSION_TTL_SECONDS ?? "604800"), 10) || 604800
 );
 const allowSelfSignup =
+  authHardDisabled ||
   String(process.env.MAPLE_AUTH_ALLOW_SELF_SIGNUP ?? "0").trim().toLowerCase() === "true" ||
   String(process.env.MAPLE_AUTH_ALLOW_SELF_SIGNUP ?? "0").trim().toLowerCase() === "1";
 const authContextStorage = new AsyncLocalStorage<{
@@ -341,13 +344,13 @@ const authContextStorage = new AsyncLocalStorage<{
   authBypass: boolean;
 }>();
 
-if (!apiKeyAuthEnabled && !allowNoAuth) {
+if (!authHardDisabled && !apiKeyAuthEnabled && !allowNoAuth) {
   throw new Error(
     "API key auth is required. Set MAPLE_API_KEY or MAPLE_API_KEYS. To bypass only in local dev, set MAPLE_ALLOW_NO_AUTH=true."
   );
 }
 
-if (process.env.NODE_ENV === "production" && allowNoAuth) {
+if (!authHardDisabled && process.env.NODE_ENV === "production" && allowNoAuth) {
   mapleLog("warn", "startup.allow_no_auth_production", {
     message: "MAPLE_ALLOW_NO_AUTH is enabled in production. MCP endpoints are publicly accessible.",
   });
@@ -467,7 +470,9 @@ if (mcpRouteLockEnabled) {
   }
 }
 
-bootstrapAuthUsers();
+if (!authHardDisabled) {
+  bootstrapAuthUsers();
+}
 
 const requestContextStorage = new AsyncLocalStorage<{
   requestId: string;
@@ -642,7 +647,7 @@ function unauthorizedBody(reason: string) {
   return {
     error: "Unauthorized",
     reason,
-    hint: "Provide x-api-key / Authorization bearer token or sign in via /landing.",
+    hint: "Authentication is disabled in this build.",
   };
 }
 
@@ -797,6 +802,9 @@ function bootstrapAuthUsers() {
 }
 
 function verifyIncomingApiKey(xApiKey?: string, authorization?: string) {
+  if (authHardDisabled) {
+    return { ok: true as const };
+  }
   if (!apiKeyAuthEnabled) {
     if (allowNoAuth) {
       return { ok: true as const };
@@ -837,6 +845,14 @@ function requireApiKeyResponse(c: {
   };
   json: (body: unknown, status?: number) => Response;
 }, options: RequireAuthOptions = {}) {
+  if (authHardDisabled) {
+    authContextStorage.enterWith({
+      method: "bypass",
+      authBypass: true,
+    });
+    return undefined;
+  }
+
   const allowSessionAuth = options.allowSession ?? true;
   const requireApiKey = options.requireApiKey ?? false;
   const xApiKey = c.req.header("x-api-key");
@@ -5489,6 +5505,9 @@ async function readJudgeBinaryAsset(filename: "logo.png") {
 
 if (judgeUiRoutesEnabled) {
   server.get("/", async (c) => {
+    if (authHardDisabled) {
+      return c.redirect("/judge", 302);
+    }
     try {
       const html = await readJudgeAsset("landing.html");
       return c.body(html, 200, {
@@ -5506,6 +5525,9 @@ if (judgeUiRoutesEnabled) {
   });
 
   server.get("/landing", async (c) => {
+    if (authHardDisabled) {
+      return c.redirect("/judge", 302);
+    }
     try {
       const html = await readJudgeAsset("landing.html");
       return c.body(html, 200, {
@@ -5592,6 +5614,9 @@ if (judgeUiRoutesEnabled) {
     },
     nextPath: string
   ): Response | undefined => {
+    if (authHardDisabled) {
+      return undefined;
+    }
     const session = findRequestSession(c.req.header("cookie"));
     if (session) {
       return undefined;
@@ -5729,6 +5754,16 @@ if (judgeUiRoutesEnabled) {
 }
 
 server.get("/api/auth/me", (c) => {
+  if (authHardDisabled) {
+    return c.json({
+      ok: true,
+      authenticated: true,
+      method: "none",
+      user: null,
+      ownerScopes: [],
+    });
+  }
+
   const session = findRequestSession(c.req.header("cookie"));
   if (session) {
     const userScoped = `user:${session.user.id}`;
@@ -5770,6 +5805,16 @@ server.get("/api/auth/me", (c) => {
 });
 
 server.app.post("/api/auth/login", async (c) => {
+  if (authHardDisabled) {
+    return c.json({
+      ok: true,
+      authenticated: true,
+      method: "none",
+      user: null,
+      session: null,
+    });
+  }
+
   const body = await readJsonBody(c);
   const username = asString(body.username);
   const password = asString(body.password);
@@ -5873,6 +5918,16 @@ server.app.get("/api/auth/google/client-id", (c) => {
 });
 
 server.app.post("/api/auth/google", async (c) => {
+  if (authHardDisabled) {
+    return c.json({
+      ok: true,
+      authenticated: true,
+      method: "none",
+      user: null,
+      session: null,
+    });
+  }
+
   if (!googleClientId) {
     return c.json({ error: "Google sign-in is not configured." }, 501);
   }
@@ -5923,6 +5978,16 @@ server.app.post("/api/auth/google", async (c) => {
 });
 
 server.app.post("/api/auth/register", async (c) => {
+  if (authHardDisabled) {
+    return c.json({
+      ok: true,
+      authenticated: true,
+      method: "none",
+      user: null,
+      session: null,
+    });
+  }
+
   const existingUsers = database.countUsers();
   if (!allowSelfSignup && existingUsers > 0) {
     return c.json({ error: "Self-signup is disabled." }, 403);
@@ -5963,6 +6028,11 @@ server.app.post("/api/auth/register", async (c) => {
 });
 
 server.app.post("/api/auth/logout", (c) => {
+  if (authHardDisabled) {
+    c.header("set-cookie", clearSessionCookieHeader());
+    return c.json({ ok: true });
+  }
+
   const sessionId = sessionCookieValue(c.req.header("cookie"));
   if (sessionId) {
     database.revokeSession(sessionId);
@@ -8751,7 +8821,9 @@ server.listen().then(() => {
   console.log(
     `[ROUTES] judgeUI=${judgeUiRoutesEnabled ? "enabled" : "disabled"} demo=${demoRoutesEnabled ? "enabled" : "disabled"} legacySmithery=${legacySmitheryRoutesEnabled ? "enabled" : "disabled"}`
   );
-  if (apiKeyAuthEnabled) {
+  if (authHardDisabled) {
+    console.log("[AUTH] Authentication is fully disabled (api-key/session/login bypassed).");
+  } else if (apiKeyAuthEnabled) {
     console.log(`[AUTH] API key auth enabled with ${configuredApiKeys.length} key(s).`);
   } else {
     console.log("[AUTH] API key auth bypass enabled (MAPLE_ALLOW_NO_AUTH=true).");
@@ -8761,9 +8833,13 @@ server.listen().then(() => {
       "[OPENCLAW] Bridge credentials are not fully configured. source=openclaw calls will fail; use source=auto/mock unless bridge vars are set."
     );
   }
-  console.log(
-    `[AUTH] Dashboard session auth enabled. selfSignup=${allowSelfSignup ? "true" : "false"} ttlSeconds=${sessionTtlSeconds}`
-  );
+  if (!authHardDisabled) {
+    console.log(
+      `[AUTH] Dashboard session auth enabled. selfSignup=${allowSelfSignup ? "true" : "false"} ttlSeconds=${sessionTtlSeconds}`
+    );
+  } else {
+    console.log("[AUTH] Dashboard session auth disabled.");
+  }
   console.log(
     `[AUTH] session owner scope=${sessionOwnerScopeMode} primaryApiKeyFingerprint=${
       primaryConfiguredApiKeyFingerprint ?? "none"

@@ -52,7 +52,6 @@ function delay(ms) {
 export class MapleTraceLogger {
   constructor(options = {}) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl ?? process.env.MAPLE_DEMO_URL);
-    this.apiKey = asNonEmptyString(options.apiKey ?? process.env.MAPLE_API_KEY);
     this.source = asNonEmptyString(options.source) ?? "openclaw";
     this.sessionId =
       asNonEmptyString(options.sessionId ?? process.env.MAPLE_TRACE_SESSION_ID) ?? "maple-live";
@@ -67,9 +66,6 @@ export class MapleTraceLogger {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     const headers = {};
-    if (this.apiKey) {
-      headers["x-api-key"] = this.apiKey;
-    }
     if (body !== undefined) {
       headers["content-type"] = "application/json";
     }

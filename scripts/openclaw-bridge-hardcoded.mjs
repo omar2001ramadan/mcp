@@ -14,7 +14,7 @@ const BRIDGE_TOKEN =
   process.env.OPENCLAW_BRIDGE_TOKEN && process.env.OPENCLAW_BRIDGE_TOKEN.trim().length > 0
     ? process.env.OPENCLAW_BRIDGE_TOKEN
     : randomBytes(24).toString("hex");
-const REQUIRE_AUTH = String(process.env.OPENCLAW_BRIDGE_REQUIRE_AUTH ?? "1") !== "0";
+const REQUIRE_AUTH = String(process.env.OPENCLAW_BRIDGE_REQUIRE_AUTH ?? "0") !== "0";
 const BRIDGE_MODE = String(process.env.OPENCLAW_BRIDGE_MODE ?? "gateway").trim().toLowerCase();
 const GATEWAY_WS_URL = process.env.OPENCLAW_GATEWAY_WS_URL ?? "ws://127.0.0.1:19001";
 const GATEWAY_TOKEN =

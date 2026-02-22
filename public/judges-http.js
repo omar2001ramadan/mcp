@@ -1,6 +1,4 @@
 (function (global) {
-  const auth = global.MapleAuth;
-
   async function readJson(response) {
     try {
       return await response.json();
@@ -12,9 +10,6 @@
   async function fetchJson(path) {
     const response = await fetch(path, {
       credentials: "include",
-      headers: {
-        ...(auth?.headersWithKey?.() ?? {}),
-      },
     });
 
     const payload = await readJson(response);
@@ -32,7 +27,6 @@
       credentials: "include",
       headers: {
         "content-type": "application/json",
-        ...(auth?.headersWithKey?.() ?? {}),
       },
       body: JSON.stringify(body ?? {}),
     });

@@ -162,9 +162,7 @@ const metricEls = {
 
 const TRACE_POLL_MS = 1500;
 const METRICS_POLL_MS = 10000;
-const authModule = typeof window !== "undefined" ? window.MapleAuth : undefined;
 const httpModule = typeof window !== "undefined" ? window.MapleHttp : undefined;
-const API_KEY_STORAGE_KEY = authModule?.STORAGE_KEY ?? "maple_judge_api_key";
 
 const state = {
   activeView: "live",
@@ -180,7 +178,7 @@ const state = {
   communityTraces: [],
   communityStats: null,
   ycMetrics: null,
-  authenticated: false,
+  authenticated: true,
   runtimeStatus: null,
   marketplaceProviders: {},
   marketplaceSearchResults: [],
@@ -343,32 +341,8 @@ function setPollState(stateKey, message) {
   }
 }
 
-function resolveApiKeyFromSession() {
-  if (authModule?.resolveApiKeyFromSession) {
-    return authModule.resolveApiKeyFromSession();
-  }
-  const sessionKey = sessionStorage.getItem(API_KEY_STORAGE_KEY);
-  if (typeof sessionKey === "string" && sessionKey.trim()) {
-    return sessionKey.trim();
-  }
-  const localKey = localStorage.getItem(API_KEY_STORAGE_KEY);
-  if (typeof localKey === "string" && localKey.trim()) {
-    const normalized = localKey.trim();
-    sessionStorage.setItem(API_KEY_STORAGE_KEY, normalized);
-    return normalized;
-  }
-  return "";
-}
-
 function headersWithKey() {
-  if (authModule?.headersWithKey) {
-    return authModule.headersWithKey();
-  }
-  const key = resolveApiKeyFromSession();
-  if (!key) {
-    return {};
-  }
-  return { "x-api-key": key };
+  return {};
 }
 
 function escapeHtml(value) {
@@ -796,18 +770,15 @@ function updateMcpSnippet() {
   if (!(mcpSnippetEl instanceof HTMLElement)) {
     return;
   }
-  const key = resolveApiKeyFromSession();
   const baseUrl = window.location.origin;
-  const headerValue = key ? "<session-api-key>" : "<your_api_key>";
 
   mcpSnippetEl.textContent = [
     `MCP URL: ${baseUrl}/mcp`,
-    `Header: x-api-key: ${headerValue}`,
+    `Authentication: disabled`,
     "",
     "Example JSON-RPC:",
     `curl -X POST ${baseUrl}/mcp \\`,
     '  -H "content-type: application/json" \\',
-    `  -H "x-api-key: ${headerValue}" \\`,
     "  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}'",
   ].join("\n");
 }
@@ -1020,12 +991,6 @@ async function checkChatCapabilities() {
 }
 
 async function loadFirewallState({ silent = false } = {}) {
-  if (!state.authenticated && !resolveApiKeyFromSession()) {
-    state.firewallContext = null;
-    setFirewallChatContext(null);
-    return null;
-  }
-
   const traceId = currentTraceId();
   const sessionId =
     state.currentTrace && typeof state.currentTrace.sessionId === "string"
@@ -1056,10 +1021,6 @@ async function loadFirewallState({ silent = false } = {}) {
 async function askFirewallChat(message, { echoUser = true } = {}) {
   const prompt = String(message ?? "").trim();
   if (!prompt) {
-    return;
-  }
-  if (!state.authenticated && !resolveApiKeyFromSession()) {
-    setStatus("Sign in required. Open /landing and sign in.", "error");
     return;
   }
   if (firewallChatBusy) {
@@ -1583,9 +1544,7 @@ function setFocus(nextFocus) {
     button.classList.toggle("is-active", button.dataset.focus === nextFocus);
   }
 
-  if (state.authenticated || resolveApiKeyFromSession()) {
-    loadYcBrief().catch((error) => handleRefreshError("refresh YC brief", error, false));
-  }
+  loadYcBrief().catch((error) => handleRefreshError("refresh YC brief", error, false));
 }
 
 function renderSessionStrip(trace) {
@@ -2642,16 +2601,9 @@ function parseErrorMessage(error) {
 
 function handleRefreshError(context, error, silent) {
   const message = parseErrorMessage(error);
-  const isUnauthorized = message.includes("HTTP 401");
 
   if (!silent) {
     setStatus(`Failed to ${context}: ${message}`, "error");
-  }
-
-  if (isUnauthorized) {
-    setPollState("error", "401 Unauthorized. Sign in again.");
-    stopPolling();
-    return;
   }
 
   if (!silent) {
@@ -3077,19 +3029,8 @@ async function enforcePolicyDecision() {
 /* ── Admin: Settings handlers ── */
 
 async function refreshSettingsPanel() {
-  // Auth info
-  try {
-    const authData = await httpModule.fetchJson("/api/auth/me");
-    if (settingsAuthStatusEl) {
-      settingsAuthStatusEl.textContent = authData.authenticated ? "Authenticated" : "Not authenticated";
-    }
-    if (settingsAuthUserEl) {
-      settingsAuthUserEl.textContent = authData.user?.username ?? authData.user?.email ?? "-";
-    }
-  } catch {
-    if (settingsAuthStatusEl) settingsAuthStatusEl.textContent = "Unknown";
-    if (settingsAuthUserEl) settingsAuthUserEl.textContent = "-";
-  }
+  if (settingsAuthStatusEl) settingsAuthStatusEl.textContent = "Disabled";
+  if (settingsAuthUserEl) settingsAuthUserEl.textContent = "-";
 
   // Runtime status
   try {
@@ -3141,25 +3082,11 @@ async function connectAndRefresh() {
   try {
     await Promise.all([refreshTracePanels(), refreshMetrics()]);
     state.authenticated = true;
-    const key = resolveApiKeyFromSession();
-    if (key) {
-      sessionStorage.setItem(API_KEY_STORAGE_KEY, key);
-    }
     startPolling();
     loadBridgeSessions();
     refreshAdminPanels();
   } catch (error) {
-    const msg = String(error?.message ?? "");
-    if (msg.includes("401") || msg.includes("403")) {
-      state.authenticated = false;
-      stopPolling();
-      clearLivePanels("Sign in required. Open /landing to authenticate.");
-      renderCommunityTraces([]);
-      setPollState("error", "Authentication required.");
-      setStatus("Sign in required. Open /landing and sign in.", "error");
-    } else {
-      handleRefreshError("connect", error, false);
-    }
+    handleRefreshError("connect", error, false);
   }
 }
 
@@ -3194,11 +3121,6 @@ function parseCommaTags(value) {
 }
 
 function ensureDemoReady() {
-  if (!state.authenticated && !resolveApiKeyFromSession()) {
-    setStatus("Sign in required. Open /landing and sign in.", "error");
-    setDemoResult("Authentication missing. Open /landing and sign in.", "error");
-    return false;
-  }
   return true;
 }
 
@@ -4037,7 +3959,7 @@ try {
   localStorage.removeItem("maple_judge_view");
   restoreNavState();
   updateMcpSnippet();
-  clearLivePanels("Authenticating session...");
+  clearLivePanels("Connecting to live telemetry...");
   renderCommunityTraces([]);
   setDemoResult("");
   resetFirewallChatLog("Ask Maple for live firewall updates.");
@@ -4050,22 +3972,7 @@ try {
 
   const logoutBtn = document.getElementById("logoutBtn");
   if (logoutBtn instanceof HTMLButtonElement) {
-    logoutBtn.addEventListener("click", async () => {
-      try {
-        await fetch("/api/auth/logout", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: headersWithKey(),
-        });
-      } catch {
-        // Best-effort logout
-      }
-      sessionStorage.removeItem(API_KEY_STORAGE_KEY);
-      localStorage.removeItem(API_KEY_STORAGE_KEY);
-      localStorage.removeItem("maple_judge_username");
-      stopPolling();
-      window.location.assign("/landing");
-    });
+    logoutBtn.style.display = "none";
   }
 
   const exportTraceBtn = document.getElementById("exportTraceBtn");

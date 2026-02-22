@@ -2,13 +2,10 @@
 set -euo pipefail
 
 BASE_URL="${MAPLE_BASE_URL:-http://localhost:3000}"
-API_KEY="${MAPLE_API_KEY:-local-demo-key}"
 SESSION_ID="${MAPLE_VERIFY_SESSION_ID:-hackathon-gateway-smoke}"
 
-auth=(-H "x-api-key: ${API_KEY}")
-
 echo "Checking runtime status..."
-curl -sS "${BASE_URL}/api/runtime/status" "${auth[@]}" | jq '{
+curl -sS "${BASE_URL}/api/runtime/status" | jq '{
   ok,
   routeMode:.status.routeMode,
   routeSummary:.status.routeSummary,
@@ -20,7 +17,7 @@ curl -sS "${BASE_URL}/api/runtime/status" "${auth[@]}" | jq '{
 
 echo
 echo "Checking downstream tools..."
-curl -sS "${BASE_URL}/api/downstream/tools?appId=toolhub&refresh=true" "${auth[@]}" | jq '{
+curl -sS "${BASE_URL}/api/downstream/tools?appId=toolhub&refresh=true" | jq '{
   appId,
   toolCount,
   tools:(.tools|map(.name))
@@ -38,7 +35,6 @@ dispatch() {
 
   curl -sS -X POST "${BASE_URL}/api/downstream/dispatch" \
     -H "content-type: application/json" \
-    "${auth[@]}" \
     --data "${body}" \
     | jq '{
       ok,

@@ -14,7 +14,6 @@ if (hasFlag("help") || hasFlag("h")) {
 Usage: node scripts/agent-trace-demo.mjs [options]
 
   --url=<url>        Maple URL (default: http://localhost:3000 or MAPLE_DEMO_URL)
-  --key=<key>        Maple API key (default: MAPLE_API_KEY or local-demo-key)
   --session=<id>     Stable session ID (default: maple-live or MAPLE_TRACE_SESSION_ID)
   --source=<source>  Trace source (default: openclaw)
   --reuse=<0|1>      Reuse latest trace for session (default: 1)
@@ -24,7 +23,6 @@ Usage: node scripts/agent-trace-demo.mjs [options]
 }
 
 const baseUrl = flag("url") || process.env.MAPLE_DEMO_URL || "http://localhost:3000";
-const apiKey = flag("key") || process.env.MAPLE_API_KEY || "local-demo-key";
 const sessionId = flag("session") || process.env.MAPLE_TRACE_SESSION_ID || "maple-live";
 const source = flag("source") || "openclaw";
 const reuseLatestRaw = flag("reuse");
@@ -48,7 +46,6 @@ function fmtTraceId(traceId) {
 async function run() {
   const logger = createMapleTraceLogger({
     baseUrl,
-    apiKey,
     sessionId,
     source,
   });

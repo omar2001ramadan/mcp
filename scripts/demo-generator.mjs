@@ -14,7 +14,6 @@ Usage: node scripts/demo-generator.mjs [options]
 
   --url=<url>       Server URL       (default: http://localhost:3000, env: MAPLE_DEMO_URL)
   --delay=<ms>      Base delay in ms (default: 3000, env: MAPLE_DEMO_DELAY)
-  --key=<key>       API key          (env: MAPLE_API_KEY)
   --source=<src>    auto|mock|openclaw (default: auto, env: MAPLE_DEMO_SOURCE)
   --session=<id>    OpenClaw session ID to observe (env: MAPLE_DEMO_SESSION)
   --help            Show usage
@@ -24,7 +23,6 @@ Usage: node scripts/demo-generator.mjs [options]
 
 const BASE_URL = flag("url") || process.env.MAPLE_DEMO_URL || "http://localhost:3000";
 const BASE_DELAY = parseInt(flag("delay") || process.env.MAPLE_DEMO_DELAY || "3000", 10);
-const API_KEY = flag("key") || process.env.MAPLE_API_KEY || "";
 const SOURCE = flag("source") || process.env.MAPLE_DEMO_SOURCE || "auto";
 const SESSION_ID = flag("session") || process.env.MAPLE_DEMO_SESSION || "";
 
@@ -146,7 +144,6 @@ async function postJson(path, body = {}) {
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const headers = { "Content-Type": "application/json" };
-    if (API_KEY) headers["x-api-key"] = API_KEY;
     const res = await fetch(`${BASE_URL}${path}`, {
       method: "POST",
       headers,
@@ -167,11 +164,8 @@ async function getJson(path) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const headers = {};
-    if (API_KEY) headers["x-api-key"] = API_KEY;
     const res = await fetch(`${BASE_URL}${path}`, {
       method: "GET",
-      headers,
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -242,21 +236,12 @@ async function healthCheck() {
     await getJson("/api/traces");
     return true;
   } catch (err) {
-    if (err.message.includes("401") || err.message.includes("403")) {
-      console.error(
-        `\n${c.red}${c.bold}Auth failed.${c.reset} Set MAPLE_API_KEY or pass --key=<key>`
-      );
-      console.error(
-        `  ${c.dim}Try: source .demo-secrets.env && npm run demo:run${c.reset}\n`
-      );
-    } else {
-      console.error(
-        `\n${c.red}${c.bold}Cannot reach server at ${BASE_URL}${c.reset}`
-      );
-      console.error(
-        `  Make sure the server is running: ${c.cyan}npm run dev${c.reset}\n`
-      );
-    }
+    console.error(
+      `\n${c.red}${c.bold}Cannot reach server at ${BASE_URL}${c.reset}`
+    );
+    console.error(
+      `  Make sure the server is running: ${c.cyan}npm run dev${c.reset}\n`
+    );
     return false;
   }
 }

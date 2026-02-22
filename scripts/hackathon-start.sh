@@ -17,10 +17,6 @@ MAPLE_TOOLHUB_PORT="${MAPLE_TOOLHUB_PORT:-8788}"
 if [ "${MAPLE_TOOLHUB_PORT}" = "${MAPLE_PORT}" ]; then
   MAPLE_TOOLHUB_PORT="$((MAPLE_PORT + 1))"
 fi
-MAPLE_LOCAL_API_KEY="${MAPLE_LOCAL_API_KEY:-local-demo-key}"
-MAPLE_LOCAL_ADMIN_USERNAME="${MAPLE_LOCAL_ADMIN_USERNAME:-admin}"
-MAPLE_LOCAL_ADMIN_PASSWORD="${MAPLE_LOCAL_ADMIN_PASSWORD:-admin123}"
-MAPLE_LOCAL_ADMIN_EMAIL="${MAPLE_LOCAL_ADMIN_EMAIL:-admin@localhost}"
 HACKATHON_OPEN_BROWSER="${HACKATHON_OPEN_BROWSER:-0}"
 HACKATHON_ENV="${HACKATHON_ENV:-production}"
 HACKATHON_TOOLHUB_HOST="${HACKATHON_TOOLHUB_HOST:-127.0.0.1}"
@@ -77,17 +73,13 @@ if ! kill -0 "${TOOLHUB_PID}" >/dev/null 2>&1; then
 fi
 
 # Canonical hackathon runtime config.
-export MAPLE_API_KEY="${MAPLE_API_KEY:-${MAPLE_LOCAL_API_KEY}}"
-export MAPLE_ADMIN_USERNAME="${MAPLE_ADMIN_USERNAME:-${MAPLE_LOCAL_ADMIN_USERNAME}}"
-export MAPLE_ADMIN_PASSWORD="${MAPLE_ADMIN_PASSWORD:-${MAPLE_LOCAL_ADMIN_PASSWORD}}"
-export MAPLE_ADMIN_EMAIL="${MAPLE_ADMIN_EMAIL:-${MAPLE_LOCAL_ADMIN_EMAIL}}"
 export MCP_URL="${MAPLE_PUBLIC_URL}"
 export NODE_ENV="${NODE_ENV:-${HACKATHON_ENV}}"
 export HOST="${HOST:-0.0.0.0}"
 export PORT="${MAPLE_PORT}"
 export MAPLE_ENABLE_JUDGE_UI=true
 export MAPLE_ENABLE_DEMO_ROUTES=true
-export MAPLE_ALLOW_NO_AUTH=false
+export MAPLE_ALLOW_NO_AUTH=true
 export MAPLE_LOCK_BRIDGE_TARGET=false
 export MAPLE_MCP_MARKETPLACE_ENABLED=false
 export MAPLE_MCP_MARKETPLACE_AUTO_CONNECT=false
@@ -109,19 +101,14 @@ echo "  routeLock:   true"
 echo "  default app: toolhub"
 echo "  tools:       web_search, web_fetch, wikipedia_summary, github_repo_info, weather_forecast, slack_post_message, hn_search, arxiv_search, openlibrary_search"
 echo ""
-echo "Dashboard login:"
-echo "  username: ${MAPLE_ADMIN_USERNAME}"
-echo "  password: ${MAPLE_ADMIN_PASSWORD}"
-echo ""
-echo "MCP/API auth header:"
-echo "  x-api-key: ${MAPLE_API_KEY}"
+echo "Authentication:"
+echo "  disabled"
 echo ""
 
 if [ "${HACKATHON_OPEN_BROWSER}" = "1" ] && [ "${NODE_ENV}" != "production" ]; then
   (
     sleep 2
     if command -v open >/dev/null 2>&1; then
-      open "http://localhost:${MAPLE_PORT}/landing"
       open "http://localhost:${MAPLE_PORT}/judge"
     fi
   ) &
